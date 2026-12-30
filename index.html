@@ -25,11 +25,13 @@ button.eq{background:#ffe600;color:#1c0f33;border:5px solid #ff2fa8;box-shadow:0
 button.clr{background:var(--lime);color:#1c0f33}
 button:active{transform:scale(.92);filter:brightness(1.5)}
 button:focus-visible{outline:3px solid #fff}
+.screen{position:relative}
+button.share{position:absolute;top:12px;left:12px;font-size:.8rem;padding:10px 14px}
 </style>
 </head>
 <body>
 <main>
-<div class="screen"><div id="history"></div><div id="out" aria-live="polite">0</div></div>
+<div class="screen"><button class="share" id="share" type="button">Поделиться</button><div id="history"></div><div id="out" aria-live="polite">0</div></div>
 <div class="keys" id="keys"></div>
 </main>
 <script>
@@ -88,6 +90,14 @@ document.addEventListener('keydown',e=>{
   if(k){e.preventDefault();press(k)}
 });
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+const sb=document.getElementById('share');
+sb.onclick=async()=>{
+  const url=location.href.split(/[?#]/)[0].replace('index.html','');
+  try{
+    if(navigator.share)await navigator.share({title:'Неоновый калькулятор',url});
+    else{await navigator.clipboard.writeText(url);sb.textContent='Ссылка скопирована'}
+  }catch(e){}
+};
 </script>
 </body>
 </html>
