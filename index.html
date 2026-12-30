@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Неоновый калькулятор</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#10061f">
+<link rel="icon" href="icon-192.png">
+<meta name="claude:search" content="Крупный калькулятор для телефона с большими неоновыми кнопками салатового и мандаринового цветов на тёмном фоне. Считает сложение, вычитание, умножение, деление и проценты.">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#10061f;--lime:#a6ff00;--tan:#ff8a00;--ink:#fff;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:Unbounded,system-ui,sans-serif}
+main{height:100%;max-width:460px;margin:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
+.screen{flex:1;min-height:110px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-end;padding:18px;border:3px solid var(--lime);border-radius:32px;box-shadow:0 0 18px var(--lime),inset 0 0 22px #a6ff0055;overflow:hidden}
+#history{color:var(--tan);font-size:1rem;min-height:1.4em;overflow-wrap:anywhere;text-align:right}
+#out{font-weight:700;font-size:3.2rem;white-space:nowrap;text-shadow:0 0 14px var(--lime)}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(5,1fr) .8fr;gap:8px 22px;padding:0 6px;height:80%;min-height:520px}
+button{font:700 1.8rem Unbounded,system-ui,sans-serif;border-radius:40px;border:3px solid var(--lime);background:#1c0f33;color:var(--lime);box-shadow:0 0 10px #a6ff0099,inset 0 0 10px #a6ff0044;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .08s}
+button.op{border-color:var(--tan);color:var(--tan);box-shadow:0 0 10px #ff8a0099,inset 0 0 10px #ff8a0044}
+button.eq{background:#ffe600;color:#1c0f33;border:5px solid #ff2fa8;box-shadow:0 0 24px #ff2fa8;font-size:2.4rem}
+button.clr{background:var(--lime);color:#1c0f33}
+button:active{transform:scale(.92);filter:brightness(1.5)}
+button:focus-visible{outline:3px solid #fff}
+</style>
+</head>
+<body>
+<main>
+<div class="screen"><div id="history"></div><div id="out" aria-live="polite">0</div></div>
+<div class="keys" id="keys"></div>
+</main>
+<script>
+const out=document.getElementById('out'),hist=document.getElementById('history'),keys=document.getElementById('keys');
+let cur='0',prev=null,op=null,fresh=false,last=null;
+const fmt=s=>s==='Ошибка'?s:s.replace('.',',');
+const clean=n=>isFinite(n)?String(Number(n.toPrecision(12))):'Ошибка';
+const calc=(a,b,o)=>o==='+'?a+b:o==='−'?a-b:o==='×'?a*b:b===0?NaN:a/b;
+function show(){out.textContent=fmt(cur);out.style.fontSize=Math.min(3.2,30/Math.max(cur.length,1))+'rem'}
+let ac;
+function beep(k){
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
+    const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+    o.type='triangle';o.frequency.value=k==='='?990:k==='C'?330:/\d/.test(k)?660:520;
+    g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);
+    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.12);
+  }catch(e){}
+}
+function press(k){
+  if(cur==='Ошибка'&&k!=='C'){press('C')}
+  if(/^\d$/.test(k)){
+    if(fresh||cur==='0'){cur=k;fresh=false}else if(cur.length<15)cur+=k;
+    last=null;
+  }else if(k===','){
+    if(fresh){cur='0.';fresh=false}else if(!cur.includes('.'))cur+='.';
+  }else if(k==='C'){cur='0';prev=op=last=null;fresh=false;hist.textContent=''}
+  else if(k==='⌫'){if(!fresh)cur=cur.slice(0,-1)||'0';if(cur==='-')cur='0'}
+  else if(k==='%'){
+    let v=+cur/100;if(op==='+'||op==='−')v*=prev;cur=clean(v);fresh=false;
+  }else if(k==='='){
+    let a,b,o;
+    if(op){a=prev;b=+cur;o=op}else if(last){a=+cur;b=last.b;o=last.o}else return;
+    hist.textContent=fmt(String(a))+' '+o+' '+fmt(String(b))+' =';
+    cur=clean(calc(a,b,o));last={b,o};prev=op=null;fresh=true;
+  }else{
+    if(op&&!fresh)cur=clean(calc(prev,+cur,op));
+    if(cur!=='Ошибка'){prev=+cur;op=k;hist.textContent=fmt(cur)+' '+k}
+    fresh=true;last=null;
+  }
+  show();
+}
+['C','⌫','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','0',',','='].forEach(k=>{
+  const b=document.createElement('button');b.textContent=k;
+  if('%÷×−+'.includes(k))b.className='op';
+  if(k==='C')b.className='clr';
+  if(k==='=')b.className='eq';
+  if(k==='0')b.style.gridColumn='span 3';
+  if(k==='=')b.style.gridColumn='span 4';
+  if(k==='⌫')b.setAttribute('aria-label','Стереть');
+  b.onclick=()=>{beep(k);press(k)};keys.appendChild(b);
+});
+document.addEventListener('keydown',e=>{
+  const m={'*':'×','/':'÷','-':'−','+':'+','.':',',',':',','Enter':'=','=':'=','Backspace':'⌫','Escape':'C','%':'%'};
+  const k=/^\d$/.test(e.key)?e.key:m[e.key];
+  if(k){e.preventDefault();press(k)}
+});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
